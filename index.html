@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Scanner & Generator QR Pro - DigitalFian</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- JSZip Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Html5-Qrcode Library -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .gold-glow {
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(241, 245, 249, 0.8);
+        }
+
+        /* Golden Spinner Animation */
+        .gold-spinner {
+            animation: spin-glow 8s linear infinite;
+        }
+
+        @keyframes spin-glow {
+            0% {
+                transform: rotate(0deg) scale(1);
+                filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.5));
+            }
+            50% {
+                transform: rotate(180deg) scale(1.05);
+                filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.8));
+            }
+            100% {
+                transform: rotate(360deg) scale(1);
+                filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.5));
+            }
+        }
+
+        /* Viewfinder frame overlay for camera */
+        .scanner-laser-frame::before {
+            content: '';
+            position: absolute;
+            inset: 20px;
+            border: 2px dashed rgba(245, 158, 11, 0.5);
+            border-radius: 12px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Safe area bottom padding for mobile */
+        @media (max-width: 1023px) {
+            .mobile-pb {
+                padding-bottom: 90px;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 antialiased selection:bg-amber-100">
+
+    <!-- TOAST NOTIFICATION CONTAINER (Replacement of alert) -->
+    <div id="custom-toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900/95 text-white text-xs font-semibold px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-2.5 transition-all duration-300 transform -translate-y-20 opacity-0 pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-amber-400 text-sm"></i>
+        <span id="toast-message">Notifikasi</span>
+    </div>
+
+    <!-- ================= LAYAR LOGIN GOOGLE ================= -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xl p-4">
+        <div class="glass max-w-sm w-full rounded-3xl p-6 sm:p-8 text-center shadow-2xl relative overflow-hidden border border-amber-500/20">
+            <!-- Decorative Light Ray -->
+            <div class="absolute -top-10 -left-10 w-40 h-40 bg-amber-400 rounded-full blur-3xl opacity-20"></div>
+            <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-yellow-500 rounded-full blur-3xl opacity-10"></div>
+
+            <!-- Gold Animated Logo -->
+            <div class="flex justify-center mb-5">
+                <div class="w-20 h-20 rounded-full flex items-center justify-center bg-gradient-to-tr from-amber-600 to-yellow-400 p-0.5 gold-glow gold-spinner">
+                    <div class="w-full h-full bg-slate-950 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-qrcode text-3xl text-amber-400"></i>
+                    </div>
+                </div>
+            </div>
+
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 mb-1">SCANNER QR PRO</h1>
+            <p class="text-slate-500 text-xs sm:text-sm mb-6 px-2">Masuk menggunakan akun Google untuk sinkronisasi otomatis riwayat ke sistem cloud.</p>
+
+            <div class="space-y-3">
+                <button id="btn-login-google" class="w-full py-3.5 px-5 bg-white hover:bg-slate-50 text-slate-800 font-bold rounded-2xl border border-slate-200 shadow-sm hover:shadow-md flex items-center justify-center gap-3 transition-all duration-200 text-sm sm:text-base">
+                    <svg class="w-5.5 h-5.5" viewBox="0 0 24 24">
+                        <path fill="#EA4335" d="M12 5.04c1.66 0 3.2.57 4.38 1.69l3.27-3.27C17.68 1.54 14.98 1 12 1 7.35 1 3.37 3.67 1.39 7.56l3.85 2.99c.92-2.75 3.49-4.51 6.76-4.51z"/>
+                        <path fill="#4285F4" d="M23.49 12.27c0-.81-.07-1.59-.2-2.34H12v4.43h6.46c-.28 1.48-1.12 2.74-2.38 3.58l3.69 2.86c2.16-1.99 3.41-4.93 3.41-8.53z"/>
+                        <path fill="#FBBC05" d="M5.24 14.55c-.24-.72-.38-1.5-.38-2.3s.14-1.58.38-2.3L1.39 7.56C.5 9.35 0 11.35 0 13.5s.5 4.15 1.39 5.94l3.85-2.89z"/>
+                        <path fill="#34A853" d="M12 23c3.24 0 5.97-1.07 7.96-2.92l-3.69-2.86c-1.03.69-2.35 1.11-3.96 1.11-3.27 0-5.84-2.11-6.76-5.12L1.7 16.1C3.68 20.11 7.35 23 12 23z"/>
+                    </svg>
+                    Masuk dengan Google
+                </button>
+                <button id="btn-login-anon" class="w-full py-3 px-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-[11px] tracking-wider transition-all duration-200 uppercase">
+                    Masuk Tanpa Akun (Anonim)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN APP ================= -->
+    <div id="main-app" class="hidden min-h-screen flex flex-col mobile-pb">
+        
+        <!-- HEADER -->
+        <header class="glass sticky top-0 z-30 px-4 sm:px-6 py-3 flex justify-between items-center shadow-sm">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center shadow-md">
+                    <i class="fa-solid fa-qrcode text-xl text-white"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-base sm:text-lg text-slate-900 leading-tight">Scanner Pro</h2>
+                    <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">DigitalFian</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <div class="text-right hidden sm:block">
+                    <p id="user-display-name" class="font-bold text-xs sm:text-sm text-slate-800 leading-tight">Nama Pengguna</p>
+                    <p id="user-display-email" class="text-[10px] sm:text-xs text-slate-400">user@email.com</p>
+                </div>
+                <img id="user-avatar" class="w-9 h-9 rounded-xl border-2 border-amber-400 bg-amber-150 shadow-sm" src="" alt="Avatar">
+                <button id="btn-logout" class="p-2 rounded-xl hover:bg-red-50 text-red-500 transition-colors" title="Keluar">
+                    <i class="fa-solid fa-right-from-bracket text-base"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- LAYOUT UTAMA -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+            
+            <!-- PANEL NAVIGASI (LAPTOP) -->
+            <aside class="hidden lg:flex flex-col gap-2 bg-white rounded-2xl p-4 shadow-sm border border-slate-100 h-fit">
+                <p class="text-[10px] font-bold text-slate-400 px-3 py-2 uppercase tracking-widest">Navigasi Utama</p>
+                <button id="nav-btn-scanner" onclick="switchTab('tab-scanner')" class="nav-btn active flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm text-amber-600 bg-amber-50/80 transition-all">
+                    <i class="fa-solid fa-camera text-base"></i>
+                    Pemindai QR & Barcode
+                </button>
+                <button id="nav-btn-generator" onclick="switchTab('tab-generator')" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-50 transition-all">
+                    <i class="fa-solid fa-folder-plus text-base"></i>
+                    Generator Massal (ZIP)
+                </button>
+                <button id="nav-btn-history" onclick="switchTab('tab-history')" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-50 transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up text-base"></i>
+                    Riwayat Cloud
+                </button>
+            </aside>
+
+            <!-- KONTEN UTAMA -->
+            <div class="lg:col-span-3 space-y-6">
+                
+                <!-- TAB 1: SCANNER CAMERA -->
+                <section id="tab-scanner" class="tab-content flex flex-col gap-5">
+                    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-100">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+                            <div>
+                                <h3 class="font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-camera text-amber-500"></i> Pemindai Kamera
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Arahkan kamera ke QR Code atau Barcode siswa secara pas.</p>
+                            </div>
+                            <!-- Pilihan Kamera -->
+                            <select id="camera-select" class="w-full sm:w-auto text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold text-slate-700 focus:ring-2 focus:ring-amber-500 focus:outline-none"></select>
+                        </div>
+
+                        <!-- Scanner Viewport (Responsif Maksimal) -->
+                        <div class="relative bg-slate-950 rounded-2xl overflow-hidden aspect-video sm:aspect-video w-full max-w-xl mx-auto border-2 border-slate-100 shadow-md scanner-laser-frame">
+                            <div id="reader" class="w-full h-full"></div>
+                        </div>
+
+                        <!-- Tombol Kontrol Scanner -->
+                        <div class="flex justify-center gap-3 mt-5">
+                            <button id="btn-start-scanner" class="flex-1 sm:flex-initial px-5 py-3.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm">
+                                <i class="fa-solid fa-play"></i> Aktifkan
+                            </button>
+                            <button id="btn-stop-scanner" class="flex-1 sm:flex-initial px-5 py-3.5 bg-slate-600 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all">
+                                <i class="fa-solid fa-stop"></i> Matikan
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hasil Scan Terakhir -->
+                    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-100">
+                        <h4 class="font-bold text-sm sm:text-base text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-square-poll-horizontal text-amber-500"></i> Hasil Pemindaian Terbaru
+                        </h4>
+                        <div id="scan-result-card" class="bg-slate-50 border border-slate-150 rounded-2xl p-4 flex flex-col gap-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Isi QR Code / Barcode</p>
+                            <div id="scan-text-placeholder" class="text-sm sm:text-base font-bold text-slate-800 break-all select-all">Belum ada data dipindai.</div>
+                            <div id="detected-link-area" class="hidden mt-2">
+                                <a id="detected-link-btn" href="#" target="_blank" class="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold rounded-xl text-xs transition-all border border-blue-200">
+                                    <i class="fa-solid fa-up-right-from-square"></i> Buka Tautan Terdeteksi
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: GENERATOR MASSAL -->
+                <section id="tab-generator" class="tab-content hidden flex flex-col gap-5">
+                    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-100">
+                        <div class="mb-5">
+                            <h3 class="font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-folder-plus text-amber-500"></i> Generator Massal (Maks 300)
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Buat banyak QR Code siswa secara cepat dan unduh sekaligus dalam file ZIP.</p>
+                        </div>
+
+                        <!-- Input Area -->
+                        <div class="flex flex-col gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wide">Nama Siswa / Data (Satu nama per baris)</label>
+                                <textarea id="input-massal" rows="8" placeholder="Contoh:&#10;Muhammad Alfian&#10;Siti Rahma&#10;Budi Hartono" class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none focus:bg-white transition-all"></textarea>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <p id="counter-display" class="text-xs font-bold text-slate-400">Jumlah terinput: 0 / 300</p>
+                                <button id="btn-generate-massal" class="w-full sm:w-auto px-5 py-3.5 bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all">
+                                    <i class="fa-solid fa-gears"></i> Proses Pembuatan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hasil Render -->
+                    <div id="result-generator-area" class="hidden bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-100">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 border-b border-slate-100 pb-3">
+                            <h4 class="font-bold text-sm sm:text-base text-slate-800">QR Code yang Berhasil Dibuat</h4>
+                            <button id="btn-download-zip" class="w-full sm:w-auto px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all">
+                                <i class="fa-solid fa-file-zipper"></i> Unduh Berkas ZIP
+                            </button>
+                        </div>
+                        <div id="mass-preview-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: RIWAYAT CLOUD -->
+                <section id="tab-history" class="tab-content hidden flex flex-col gap-5">
+                    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-center mb-5 border-b border-slate-100 pb-4">
+                            <div>
+                                <h3 class="font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-cloud-arrow-up text-amber-500"></i> Riwayat Cloud
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Sinkronisasi data otomatis dengan database Firestore Anda.</p>
+                            </div>
+                            <button id="btn-clear-history" class="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all">
+                                <i class="fa-solid fa-trash-can"></i> Hapus Semua
+                            </button>
+                        </div>
+
+                        <!-- DAFTAR RIWAYAT - RESPONSIF HP -->
+                        <!-- Tampilan Laptop -->
+                        <div class="hidden sm:block overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-150 text-slate-400 font-bold">
+                                        <th class="py-3 px-4">Waktu Pindai</th>
+                                        <th class="py-3 px-4">Konten QR / Barcode</th>
+                                        <th class="py-3 px-4 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body" class="divide-y divide-slate-100">
+                                    <!-- Menunggu data dari Firestore -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tampilan HP -->
+                        <div id="history-mobile-list" class="sm:hidden space-y-3">
+                            <!-- Menunggu rendering kartu di HP -->
+                        </div>
+
+                        <!-- Empty State -->
+                        <div id="history-empty-state" class="text-center py-12 text-slate-400">
+                            <i class="fa-solid fa-box-open text-3xl mb-2"></i>
+                            <p class="text-xs font-semibold">Belum ada riwayat scan tersimpan.</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- NAVIGATION MOBILE (ANDROID APP STYLE) -->
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 glass border-t border-slate-100 flex justify-around items-center py-2.5 z-40 shadow-xl">
+            <button id="mobile-nav-scanner" onclick="switchTab('tab-scanner')" class="nav-btn-mobile active flex flex-col items-center gap-1 text-amber-600 w-16 transition-all duration-200">
+                <div class="p-1 rounded-lg">
+                    <i class="fa-solid fa-camera text-lg"></i>
+                </div>
+                <span class="text-[9px] font-bold tracking-tight">Scanner</span>
+            </button>
+            <button id="mobile-nav-generator" onclick="switchTab('tab-generator')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-amber-500 w-16 transition-all duration-200">
+                <div class="p-1 rounded-lg">
+                    <i class="fa-solid fa-folder-plus text-lg"></i>
+                </div>
+                <span class="text-[9px] font-bold tracking-tight">Generator</span>
+            </button>
+            <button id="mobile-nav-history" onclick="switchTab('tab-history')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-amber-500 w-16 transition-all duration-200">
+                <div class="p-1 rounded-lg">
+                    <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+                </div>
+                <span class="text-[9px] font-bold tracking-tight">Riwayat</span>
+            </button>
+        </nav>
+
+        <!-- FLOATING ACTION BUTTON GUIDE (ALFIAN) -->
+        <div class="fixed bottom-20 right-5 z-40">
+            <button id="btn-guide" class="w-12 h-12 bg-gradient-to-tr from-amber-600 to-yellow-400 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all gold-glow relative group">
+                <span class="absolute right-14 bg-slate-900 text-white text-[10px] px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-md">ALFIAN (Panduan)</span>
+                <i class="fa-solid fa-graduation-cap text-xl"></i>
+            </button>
+        </div>
+
+        <!-- DIALOG/MODAL PANDUAN ALFIAN -->
+        <div id="guide-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+            <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative border border-amber-400/20">
+                <button id="btn-close-guide" class="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center text-amber-500 text-lg">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-extrabold text-sm text-slate-900 leading-tight">ALFIAN - Panduan</h4>
+                        <p class="text-[10px] text-slate-400">Fungsionalitas Aplikasi Web</p>
+                    </div>
+                </div>
+                <div class="space-y-3.5 text-xs text-slate-600 overflow-y-auto max-h-[45vh] pr-1 mb-4">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+                        <p class="font-bold text-slate-800 text-[10px] mb-0.5 uppercase tracking-wider text-amber-600">Pemindaian QR & Barcode</p>
+                        <p>Kamera responsif membaca format QR_CODE, EAN, dan CODE_128 secara presisi di layar HP Anda.</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+                        <p class="font-bold text-slate-800 text-[10px] mb-0.5 uppercase tracking-wider text-amber-600">Generator Massal (ZIP)</p>
+                        <p>Memproses hingga 300 data siswa secara asinkron tanpa lag, mengepaknya secara rapi ke berkas ZIP.</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+                        <p class="font-bold text-slate-800 text-[10px] mb-0.5 uppercase tracking-wider text-amber-600">Sinkronisasi Cloud</p>
+                        <p>Data hasil scan disimpan instan ke Firestore dan disinkronkan real-time lintas HP dan Laptop.</p>
+                    </div>
+                </div>
+                <!-- Developer Info and WhatsApp button -->
+                <div class="border-t border-slate-100 pt-4 flex flex-col gap-2.5">
+                    <div class="flex justify-between items-center text-[10px] text-slate-400">
+                        <span>Pengembang: <strong>ALFIAN</strong></span>
+                        <span>Versi: <strong>v2.1.0-Pro</strong></span>
+                    </div>
+                    <a href="https://wa.me/6281247178832?text=Halo%20Alfian,%20saya%20butuh%20bantuan%20terkait%20Aplikasi%20QR%20Pro" target="_blank" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-md">
+                        <i class="fa-brands fa-whatsapp text-base"></i>
+                        Hubungi WhatsApp (081247178832)
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Hidden element used dynamically for QR rendering -->
+    <div id="hidden-qr-render-area" class="hidden"></div>
+
+    <!-- Firebase System Integration -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Configuration with Safe Fallbacks
+        const firebaseConfig = {
+            apiKey: "AIzaSyDBjyiQvC8l2isgnvVYZ1m4yoqiXdOVv-A",
+            authDomain: "qrcode-pro-1927f.firebaseapp.com",
+            projectId: "qrcode-pro-1927f",
+            storageBucket: "qrcode-pro-1927f.appspot.com",
+            messagingSenderId: "587747209191",
+            appId: "1:587747209191:web:127263595cb6e342fa797b"
+        };
+        
+        const appId = "qrcode-pro-1927f";
+
+        // Initialize Firebase services
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let currentUser = null;
+        let unsubscribeHistory = null;
+
+        // UI Toggles references
+        const loginScreen = document.getElementById('login-screen');
+        const mainApp = document.getElementById('main-app');
+
+        // Init Authentication
+        const initAuthAndLaunch = async () => {
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    // Update User Profile UI
+                    document.getElementById('user-display-name').textContent = user.displayName || "Pengguna Anonim";
+                    document.getElementById('user-display-email').textContent = user.email || "No Email";
+                    document.getElementById('user-avatar').src = user.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${user.uid}`;
+                    
+                    // Switch Screens
+                    loginScreen.classList.add('hidden');
+                    mainApp.classList.remove('hidden');
+
+                    // Load Firestore Data
+                    startHistoryListener(user.uid);
+                    showToast("Koneksi Cloud Berhasil!", "fa-circle-check", "text-emerald-400");
+                } else {
+                    currentUser = null;
+                    loginScreen.classList.remove('hidden');
+                    mainApp.classList.add('hidden');
+                    if (unsubscribeHistory) {
+                        unsubscribeHistory();
+                        unsubscribeHistory = null;
+                    }
+                }
+            });
+        };
+
+        // Launch initialization safely
+        initAuthAndLaunch();
+
+        // Sign In Handlers
+        document.getElementById('btn-login-google').addEventListener('click', async () => {
+            const provider = new GoogleAuthProvider();
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (err) {
+                console.error("Login gagal: ", err);
+                showToast("Login Google Gagal!", "fa-triangle-exclamation", "text-red-500");
+            }
+        });
+
+        document.getElementById('btn-login-anon').addEventListener('click', async () => {
+            try {
+                await signInAnonymously(auth);
+                showToast("Login Sebagai Anonim", "fa-user-secret", "text-amber-500");
+            } catch (err) {
+                console.error("Login anonim gagal: ", err);
+                showToast("Login Anonim Gagal!", "fa-triangle-exclamation", "text-red-500");
+            }
+        });
+
+        // Sign Out
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            try {
+                if (window.html5QrCode && window.html5QrCode.isScanning) {
+                    await window.html5QrCode.stop();
+                }
+                await signOut(auth);
+                showToast("Anda telah keluar", "fa-right-from-bracket", "text-amber-500");
+            } catch (err) {
+                console.error("Logout gagal: ", err);
+            }
+        });
+
+        // Firestore History Operations
+        function startHistoryListener(userId) {
+            if (!userId) return;
+            
+            const historyCollectionRef = collection(db, 'artifacts', appId, 'users', userId, 'history');
+            
+            unsubscribeHistory = onSnapshot(historyCollectionRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach((doc) => {
+                    list.push({ id: doc.id, ...doc.data() });
+                });
+                // Sort in memory (Rule 2 Compliance)
+                list.sort((a, b) => b.timestamp - a.timestamp);
+                renderHistory(list);
+            }, (error) => {
+                console.error("Error fetching history real-time: ", error);
+            });
+        }
+
+        async function saveToCloud(content) {
+            if (!currentUser) return;
+            const historyCollectionRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'history');
+            try {
+                await addDoc(historyCollectionRef, {
+                    content: content,
+                    timestamp: Date.now()
+                });
+            } catch (e) {
+                console.error("Error saving data to Cloud: ", e);
+            }
+        }
+
+        // Delete Individual History
+        window.deleteHistoryItem = async function(id) {
+            if (!currentUser) return;
+            const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'history', id);
+            try {
+                await deleteDoc(docRef);
+                showToast("Item riwayat berhasil dihapus", "fa-trash-can", "text-emerald-400");
+            } catch (e) {
+                console.error("Gagal menghapus item: ", e);
+                showToast("Gagal menghapus item", "fa-triangle-exclamation", "text-red-500");
+            }
+        }
+
+        // Clear All History
+        document.getElementById('btn-clear-history').addEventListener('click', async () => {
+            if (!currentUser) return;
+
+            // Stop scanner if active
+            if (window.html5QrCode && window.html5QrCode.isScanning) {
+                try {
+                    await window.html5QrCode.stop();
+                    const scanText = document.getElementById('scan-text-placeholder');
+                    const linkArea = document.getElementById('detected-link-area');
+                    if (scanText) scanText.textContent = "Kamera dinonaktifkan otomatis.";
+                    if (linkArea) linkArea.classList.add('hidden');
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            const historyCollectionRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'history');
+            try {
+                const snapshot = await getDocs(historyCollectionRef);
+                const deletePromises = snapshot.docs.map(document => 
+                    deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'history', document.id))
+                );
+                await Promise.all(deletePromises);
+                showToast("Seluruh riwayat dibersihkan", "fa-trash-can", "text-emerald-400");
+            } catch (e) {
+                console.error("Gagal membersihkan riwayat: ", e);
+            }
+        });
+
+        // Expose Cloud Save function to window
+        window.saveToCloud = saveToCloud;
+    </script>
+
+    <!-- UI Interaction Scripts -->
+    <script>
+        // Toast Function
+        function showToast(message, iconClass = "fa-circle-info", colorClass = "text-amber-400") {
+            const toast = document.getElementById('custom-toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+            toastIcon.className = `fa-solid ${iconClass} ${colorClass} text-sm`;
+
+            // Animate In
+            toast.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-20');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            // Hide after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', '-translate-y-20');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        // Tab switching with Camera Safe-Stop
+        async function switchTab(tabId) {
+            // Stop scanning camera immediately when switching away from scanner tab
+            if (tabId !== 'tab-scanner' && window.html5QrCode && window.html5QrCode.isScanning) {
+                try {
+                    await window.html5QrCode.stop();
+                    document.getElementById('scan-text-placeholder').textContent = "Pindah tab. Kamera dimatikan.";
+                    document.getElementById('detected-link-area').classList.add('hidden');
+                } catch (e) {
+                    console.warn("Gagal mematikan kamera saat switch tab: ", e);
+                }
+            }
+
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            document.getElementById(tabId).classList.remove('hidden');
+
+            // Active Menu Styling (Desktop Sidebar)
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-50/80', 'text-amber-600');
+                btn.classList.add('text-slate-600');
+            });
+            // Active Menu Styling (Mobile Bottom Navigation)
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                btn.classList.remove('text-amber-600');
+                btn.classList.add('text-slate-400');
+            });
+
+            // Set active class back based on current tab selected
+            const triggerBtns = document.querySelectorAll(`[onclick="switchTab('${tabId}')"]`);
+            triggerBtns.forEach(btn => {
+                if (btn.classList.contains('nav-btn')) {
+                    btn.classList.add('bg-amber-50/80', 'text-amber-600');
+                    btn.classList.remove('text-slate-600');
+                } else if (btn.classList.contains('nav-btn-mobile')) {
+                    btn.classList.add('text-amber-600');
+                    btn.classList.remove('text-slate-400');
+                }
+            });
+        }
+
+        // Guide Modal Events
+        const btnGuide = document.getElementById('btn-guide');
+        const guideModal = document.getElementById('guide-modal');
+        const btnCloseGuide = document.getElementById('btn-close-guide');
+
+        btnGuide.addEventListener('click', () => {
+            guideModal.classList.remove('hidden');
+        });
+        btnCloseGuide.addEventListener('click', () => {
+            guideModal.classList.add('hidden');
+        });
+
+        // Initialize default view
+        switchTab('tab-scanner');
+    </script>
+
+    <!-- Scanner & Generator Modules Core Logic -->
+    <script>
+        const scanResultText = document.getElementById('scan-text-placeholder');
+        const detectedLinkArea = document.getElementById('detected-link-area');
+        const detectedLinkBtn = document.getElementById('detected-link-btn');
+        const cameraSelect = document.getElementById('camera-select');
+
+        // Dynamic QRBox calculation to prevent size-related crashes
+        const calculateQrBox = (width, height) => {
+            let smallestDimension = Math.min(width, height);
+            let targetSize = Math.floor(smallestDimension * 0.7);
+            if (targetSize < 140) targetSize = 140; // Mobile minimum box size
+            return { width: targetSize, height: targetSize };
+        };
+
+        // Populate available cameras
+        Html5Qrcode.getCameras().then(devices => {
+            if (devices && devices.length > 0) {
+                devices.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.id;
+                    option.text = device.label;
+                    cameraSelect.appendChild(option);
+                });
+            } else {
+                cameraSelect.innerHTML = `<option value="">Kamera Tidak Ditemukan</option>`;
+            }
+        }).catch(err => {
+            console.error("Gagal mendapatkan daftar kamera", err);
+        });
+
+        // Start Scanner
+        document.getElementById('btn-start-scanner').addEventListener('click', () => {
+            if (!window.html5QrCode) {
+                window.html5QrCode = new Html5Qrcode("reader");
+            }
+
+            if (window.html5QrCode.isScanning) {
+                showToast("Kamera sudah aktif", "fa-circle-info", "text-amber-400");
+                return;
+            }
+
+            const cameraId = cameraSelect.value;
+            if (!cameraId) {
+                showToast("Harap pilih kamera dahulu", "fa-triangle-exclamation", "text-red-400");
+                return;
+            }
+
+            window.html5QrCode.start(
+                cameraId, 
+                {
+                    fps: 25,
+                    qrbox: calculateQrBox
+                },
+                (decodedText, decodedResult) => {
+                    // Success callback
+                    scanResultText.textContent = decodedText;
+                    
+                    // Auto URL detection
+                    if (decodedText.startsWith("http://") || decodedText.startsWith("https://")) {
+                        detectedLinkBtn.href = decodedText;
+                        detectedLinkArea.classList.remove('hidden');
+                    } else {
+                        detectedLinkArea.classList.add('hidden');
+                    }
+
+                    showToast("Barcode/QR Terdeteksi!", "fa-circle-check", "text-emerald-400");
+
+                    // Push details automatically to Firestore
+                    if (window.saveToCloud) {
+                        window.saveToCloud(decodedText);
+                    }
+                },
+                (errorMessage) => {
+                    // Scanning error (Silent to prevent flooding developer log)
+                }
+            ).catch(err => {
+                console.error("Gagal memulai modul kamera", err);
+                showToast("Gagal mematangkan lensa!", "fa-triangle-exclamation", "text-red-500");
+            });
+        });
+
+        // Stop Scanner
+        document.getElementById('btn-stop-scanner').addEventListener('click', async () => {
+            if (window.html5QrCode && window.html5QrCode.isScanning) {
+                await window.html5QrCode.stop();
+                scanResultText.textContent = "Kamera dimatikan.";
+                detectedLinkArea.classList.add('hidden');
+                showToast("Kamera dinonaktifkan", "fa-eye-slash", "text-slate-400");
+            } else {
+                showToast("Kamera memang tidak aktif", "fa-circle-info", "text-amber-400");
+            }
+        });
+
+        // --- Generator Section ---
+        const inputMassal = document.getElementById('input-massal');
+        const counterDisplay = document.getElementById('counter-display');
+        const btnGenerateMassal = document.getElementById('btn-generate-massal');
+        const massPreviewGrid = document.getElementById('mass-preview-grid');
+        const resultGeneratorArea = document.getElementById('result-generator-area');
+        const btnDownloadZip = document.getElementById('btn-download-zip');
+
+        let generatedQRCodes = []; // Holds generated QR details
+
+        // Count lines inside textarea dynamically
+        inputMassal.addEventListener('input', () => {
+            const lines = inputMassal.value.split('\n').filter(line => line.trim() !== "");
+            counterDisplay.textContent = `Jumlah terinput: ${lines.length} / 300`;
+            if (lines.length > 300) {
+                counterDisplay.classList.add('text-red-500');
+            } else {
+                counterDisplay.classList.remove('text-red-500');
+            }
+        });
+
+        // Mass Creator (Supports async up to 300 records safely)
+        btnGenerateMassal.addEventListener('click', async () => {
+            const rawText = inputMassal.value;
+            const items = rawText.split('\n')
+                                 .map(line => line.trim())
+                                 .filter(line => line !== "");
+
+            if (items.length === 0) {
+                showToast("Daftar data siswa kosong!", "fa-triangle-exclamation", "text-red-400");
+                return;
+            }
+
+            if (items.length > 300) {
+                showToast("Jumlah melebihi batas 300!", "fa-triangle-exclamation", "text-red-400");
+                return;
+            }
+
+            // Clear previous outputs
+            massPreviewGrid.innerHTML = "";
+            generatedQRCodes = [];
+            resultGeneratorArea.classList.remove('hidden');
+            
+            // Temporary workspace rendering area
+            const hiddenRenderZone = document.getElementById('hidden-qr-render-area');
+            hiddenRenderZone.innerHTML = "";
+
+            btnGenerateMassal.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Memproses...`;
+            btnGenerateMassal.disabled = true;
+
+            // Render loop asynchronously to prevent UI freeze
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const cleanFileName = item.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+
+                // Build a tiny DOM inside the render zone
+                const divContainer = document.createElement('div');
+                divContainer.id = `temp-qr-${i}`;
+                hiddenRenderZone.appendChild(divContainer);
+
+                // Run QRCodeJS
+                const qrEngine = new QRCode(divContainer, {
+                    text: item,
+                    width: 256,
+                    height: 256,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+                // Let library fully complete rendering canvas frame asynchronously
+                await new Promise(resolve => setTimeout(resolve, 60));
+
+                const generatedImg = divContainer.querySelector('img');
+                const base64Url = generatedImg ? generatedImg.src : null;
+
+                if (base64Url) {
+                    generatedQRCodes.push({
+                        name: item,
+                        filename: `${cleanFileName}.png`,
+                        base64: base64Url
+                    });
+
+                    // Append card elements to current grid view (perfect responsive on HP)
+                    const gridCard = document.createElement('div');
+                    gridCard.className = "bg-slate-50 border border-slate-200 p-2.5 rounded-2xl flex flex-col items-center gap-1.5 text-center transition-all hover:shadow-sm";
+                    gridCard.innerHTML = `
+                        <img src="${base64Url}" class="w-20 h-20 sm:w-24 sm:h-24 object-contain shadow-inner rounded-lg" alt="QR">
+                        <p class="text-[9px] font-bold text-slate-700 truncate w-full" title="${item}">${item}</p>
+                    `;
+                    massPreviewGrid.appendChild(gridCard);
+                }
+            }
+
+            btnGenerateMassal.innerHTML = `<i class="fa-solid fa-gears"></i> Proses Pembuatan`;
+            btnGenerateMassal.disabled = false;
+            hiddenRenderZone.innerHTML = ""; // clean workspace up
+            showToast(`Berhasil merender ${generatedQRCodes.length} QR Code!`, "fa-circle-check", "text-emerald-400");
+        });
+
+        // Fast Asynchronous Zip bundler
+        btnDownloadZip.addEventListener('click', async () => {
+            if (generatedQRCodes.length === 0) return;
+
+            btnDownloadZip.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Mengepak ZIP...`;
+            btnDownloadZip.disabled = true;
+
+            const zip = new JSZip();
+
+            generatedQRCodes.forEach(qr => {
+                const imgData = qr.base64.split(',')[1];
+                zip.file(qr.filename, imgData, { base64: true });
+            });
+
+            try {
+                const content = await zip.generateAsync({ type: "blob" });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = `QR_Siswa_Massal_${Date.now()}.zip`;
+                link.click();
+                showToast("File ZIP berhasil terunduh!", "fa-file-circle-check", "text-emerald-400");
+            } catch (err) {
+                console.error("Gagal mem-bundle file zip", err);
+                showToast("Gagal membungkus file ZIP", "fa-triangle-exclamation", "text-red-500");
+            }
+
+            btnDownloadZip.innerHTML = `<i class="fa-solid fa-file-zipper"></i> Unduh Berkas ZIP`;
+            btnDownloadZip.disabled = false;
+        });
+
+        // --- Render Firestore Data to UI Table & Mobile List ---
+        function renderHistory(list) {
+            const tbody = document.getElementById('history-table-body');
+            const mobileList = document.getElementById('history-mobile-list');
+            const emptyState = document.getElementById('history-empty-state');
+            
+            tbody.innerHTML = "";
+            mobileList.innerHTML = "";
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            list.forEach(item => {
+                const timeStr = new Date(item.timestamp).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit' });
+                
+                // 1. Render Table untuk Laptop/Desktop
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-50 transition-colors";
+                row.innerHTML = `
+                    <td class="py-3.5 px-4 font-semibold text-slate-500 text-xs">${timeStr}</td>
+                    <td class="py-3.5 px-4 font-bold text-slate-800 break-all">${item.content}</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <button onclick="deleteHistoryItem('${item.id}')" class="p-2 text-red-500 hover:bg-red-50 rounded-xl transition-all" title="Hapus">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+
+                // 2. Render Card List untuk HP (Maksimal Kerapian)
+                const card = document.createElement('div');
+                card.className = "bg-slate-50 border border-slate-150 p-4 rounded-2xl flex justify-between items-center gap-3";
+                card.innerHTML = `
+                    <div class="space-y-1 overflow-hidden">
+                        <span class="text-[9px] font-extrabold text-amber-600 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-full uppercase">${timeStr}</span>
+                        <p class="font-bold text-slate-800 text-xs truncate break-all">${item.content}</p>
+                    </div>
+                    <button onclick="deleteHistoryItem('${item.id}')" class="p-2.5 bg-red-50 active:bg-red-100 text-red-600 rounded-xl transition-all flex-shrink-0">
+                        <i class="fa-solid fa-trash-can text-sm"></i>
+                    </button>
+                `;
+                mobileList.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
